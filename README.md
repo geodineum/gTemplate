@@ -17,7 +17,7 @@ Built by **Niels Erik Toren** · WordPress parent theme, `geodineum/gtemplate-wp
 
 ## What it is
 
-gTemplate is a PHP parent theme built on the [gCore](https://geodineum.com)
+gTemplate is a PHP parent theme built on the [gCore](https://github.com/geodineum/gCore)
 MU-plugin framework. A site runs `gCore → gTemplate → child theme`: gCore
 provides the service container and the gNode transport, gTemplate provides
 everything a site needs to render and integrate, and a child theme (gCube, or a
@@ -53,11 +53,15 @@ integrations, and CLI) is implementation and may change.
 
 - **Three-tier face rendering** - bundle cache → gNode template → PHP, chosen per
   face, with automatic fallback when the faster tiers are unavailable.
-- **REST API** - resources for faces, forms, rendering, pages, and posts under a
-  filterable `gtemplate/v1` namespace.
+- **REST API** - 35 routes for faces, forms, rendering, pages, posts, config, and
+  cache under a filterable `gtemplate/v1` namespace.
+- **Full-page cache** - anonymous pages are cached in ValKey (HMAC-bound entries,
+  1 hour) and served early by gCore; `geodineum cache clear|stats` manage it.
 - **Content shortcodes** - `[gbtn]` call-to-action buttons and `[gform]` generic
   capture forms (honeypot, timing, mandatory consent, fingerprint rate-limiting)
-  that land in a per-form ValKey stream.
+  that land in a per-form ValKey stream. Forms that mail pass a spam gate
+  (injection probes dropped; 3 per hour and 10 per day per visitor, 40 per hour
+  per site).
 - **WP-CLI** - a `wp gtemplate` command surface for registration, config, and
   environment/ViewKey management.
 - **Customizer infrastructure** - parent sections plus an action for child themes
@@ -105,8 +109,6 @@ sudo geodineum cache stats                    # page-cache key counts
 
 ## Limits worth knowing
 
-- **Hook names are stable from Chapter-1 launch onward, not before.** Pre-launch
-  has no backward-compatibility constraint; a name can still change.
 - **Some surfaces are inert until their Chapter-2 extension is present.** The
   translation surface (language switcher, `/language` endpoint, hreflang) and the
   AI shortcodes (`[gtemplate_ai]`, `[gtemplate_ai_chat]`) ship as stubs in
@@ -115,19 +117,18 @@ sudo geodineum cache stats                    # page-cache key counts
   back to conventional SEO meta.
 - **`gtemplate_rest_namespace` is filterable, but the route shape is
   parent-owned** - a child can rename the namespace, not the routes.
-- **The bundle cache has no explicit TTL** - invalidation is keyed by the
-  cell-mapping hash and relies on the gNode bundle's own TTL.
+- **Bundle cache entries are written with TTL 0**, which gNode's cache function
+  turns into its 3600-second default; invalidation is keyed by the cell-mapping
+  hash.
 
 ## Collaborate
 
-Contributions are welcome. Open issues and pick up work on the ecosystem board
-at [geodineum.com](https://geodineum.com); issues tagged `good-first-issue` are
-a good place to start.
+Contributions are welcome. Open an issue on this repository;
+issues tagged `good-first-issue` are a good place to start.
 
 - Fork, branch, and open a pull request against `main`.
 - Any change to a wire contract must update **both** `CONTRACT.md` and
   `CONTRACT.scn.md` in the same commit.
-- A change to a signed extension must be re-signed in the same commit.
 
 ## Author & support
 

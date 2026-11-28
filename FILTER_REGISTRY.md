@@ -10,10 +10,6 @@ listed here are considered private and may be renamed or removed without
 notice. To add a new public hook to this contract, edit gTemplate code and
 add a row here in the same commit.
 
-> **Pre-launch note (April 2026):** the project is pre-launch with no
-> backwards-compatibility constraint. Filter names below are stable from
-> Ch.1 launch onward, not before.
-
 ---
 
 ## Conventions
@@ -38,7 +34,7 @@ add a row here in the same commit.
 | `gtemplate_customizer_face_prefix` | filter | `'gtemplate_face'` | — | Prefix for theme-mod keys per face (e.g. `gtemplate_face_0_label`). Child themes that wish to namespace their own customizer slots set this. | `string` |
 | `gtemplate_theme_prefix` | filter | `'gtemplate'` | — | Prefix used for option names, transient keys, and template IDs. | `string` |
 | `gtemplate_rest_namespace` | filter | `'gtemplate/v1'` | — | REST API namespace for gTemplate routes. | `string` |
-| `gtemplate_gcore_config` | filter | array (see `init-helpers.php:294`) | — | gCore service-config bundle gTemplate hands to gCore on bootstrap. Use to add additional gCore service entries. | `array` |
+| `gtemplate_gcore_config` | filter | array (see `gtemplate_get_gcore_config()` in `init-helpers.php`) | — | gCore service-config bundle gTemplate hands to gCore on bootstrap. Use to add additional gCore service entries. | `array` |
 | `gtemplate_default_labels` | filter | `['Home', 'About', 'Services', 'Portfolio', 'Blog', 'Contact']` | — | Default per-face labels when none configured. | `string[]` (length ≥ face count) |
 
 ## Faces & rendering
@@ -83,7 +79,7 @@ add a row here in the same commit.
 
 | Hook | Type | Default | Args | Purpose | Return |
 | --- | --- | --- | --- | --- | --- |
-| `gtemplate_child_seo_active` | filter | `false` | — | Child theme returns `true` (or hooks `'__return_true'`) to take over SEO output and suppress gTemplate's own. gCube does this. | `bool` |
+| `gtemplate_child_seo_active` | filter | `false` | — | Child theme returns `true` (or hooks `'__return_true'`) to take over SEO output and suppress gTemplate's own. | `bool` |
 | `gtemplate_llms_site_details` | filter | computed string | — | Site-description block included in `llms.txt`. | `string` |
 | `gtemplate_llms_optional_pages` | filter | `[]` | — | Additional pages listed in `llms.txt`. | `array` |
 | `gtemplate_llms_pages` | filter | computed `$pages` | — | Final-stage mutation of the page list emitted to `llms.txt`. | `array` |
@@ -95,6 +91,7 @@ add a row here in the same commit.
 | Hook | Type | Default | Args | Purpose | Return |
 | --- | --- | --- | --- | --- | --- |
 | `gtemplate_csp_script_src` | filter | gTemplate default list | — | Per-directive `script-src` source list. | `string[]` |
+| `gtemplate_csp_worker_src` | filter | `[]` | — | `worker-src` sources; the directive is emitted only when the list is non-empty (workers otherwise follow `script-src`). | `string[]` |
 | `gtemplate_csp_style_src` | filter | gTemplate default list | — | `style-src` sources. | `string[]` |
 | `gtemplate_csp_font_src` | filter | gTemplate default list | — | `font-src` sources. | `string[]` |
 | `gtemplate_csp_img_src` | filter | gTemplate default list | — | `img-src` sources. | `string[]` |
@@ -104,7 +101,7 @@ add a row here in the same commit.
 
 | Hook | Type | Default | Args | Purpose | Return |
 | --- | --- | --- | --- | --- | --- |
-| `gtemplate_child_pwa_active` | filter | `false` | — | Child theme returns `true` (or `'__return_true'`) to take over PWA manifest output. gCube does this. | `bool` |
+| `gtemplate_child_pwa_active` | filter | `false` | — | Child theme returns `true` (or `'__return_true'`) to take over PWA manifest output. | `bool` |
 | `gtemplate_pwa_enabled` | filter | `true` | — | Hard kill switch for the PWA manifest endpoint. | `bool` |
 
 ## Environment gate & access control (security-sensitive)
@@ -135,17 +132,18 @@ side effects.
 
 ## Child-theme override patterns observed in gCube
 
-For reference, gCube currently overrides only the following gTemplate hooks:
+For reference, gCube currently hooks the following gTemplate hooks:
 
 - `gtemplate_dynamic_css` — appends gCube's 3D-cube CSS layer
-  (`gCube/inc/customizer/css-output.php:28`).
-- `gtemplate_child_seo_active` — short-circuits via `__return_true`
-  (`gCube/inc/integrations/index.php:74`).
-- `gtemplate_child_pwa_active` — short-circuits via `__return_true`
-  (`gCube/inc/integrations/index.php:75`).
+  (`gCube/inc/customizer/css-output.php`).
+- `gtemplate_csp_script_src`, `gtemplate_csp_worker_src` — extend the CSP
+  (`gCube/inc/assets/enqueue.php`).
+- `gtemplate_content_sources` — registers gCube's glass content source
+  (`gCube/inc/rendering/content-sources/glass.php`).
+- `gtemplate_register_customizer_sections` — registers gCube's customizer
+  sections (`gCube/inc/customizer/register.php`).
 
-All other gtemplate_ filters/actions remain at their gTemplate defaults
-under the gCube child theme.
+Every other `gtemplate_` hook stays at its gTemplate default under gCube.
 
 ---
 
@@ -160,6 +158,3 @@ under the gCube child theme.
    prefix its name with `_gtemplate_` instead of `gtemplate_` so the
    convention itself signals "private".
 
----
-
-Closes: PH5-C5 (Tier-2 Commit 2.7)
