@@ -43,6 +43,7 @@
         return fetch(apiBase + '/csrf-token', {
             method: 'GET',
             credentials: 'same-origin',
+            cache: 'no-store',
             headers: {
                 'Accept': 'application/json'
             }
@@ -195,6 +196,16 @@
             if (behaviorField) {
                 behaviorField.value = JSON.stringify(behavior);
             }
+        });
+
+        // Fetch a fresh CSRF token right at send time so full-page caches and
+        // long-open tabs never submit a stale token.
+        form.addEventListener('htmx:confirm', function(e) {
+            if (!e.detail || typeof e.detail.issueRequest !== 'function') return;
+            e.preventDefault();
+            refreshCsrfToken(form).finally(function() {
+                e.detail.issueRequest(true);
+            });
         });
 
         // Double-submit prevention with 10-second cooldown

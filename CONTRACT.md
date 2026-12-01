@@ -280,7 +280,7 @@ Known observations and cross-component status involving gTemplate.
 5. **gNodeClient multi-assignment.** `inc/bootstrap/gcore-init.php` assigns the one `gnode_client` service to the client, keybased-client and storage globals, assuming a single interface without runtime type validation.
 6. **Inconsistent status.** The contact success path echoes HTML and exits with implicit 200; the error path uses `status_header(500)`.
 7. **Fixed limits.** The mail gate (3/h, 10/day per visitor, 40/h per site) and the `[gform]` limit (20/h per fingerprint) are hardcoded; the REST routes have no per-endpoint tunables.
-8. **CSRF token is not checked by the form routes.** `GET /csrf-token` issues a token (`wp_create_nonce('gcore_form_submit')`), but neither `contact/submit` nor `form/submit` verifies one; their abuse controls are honeypot, timing, JS challenge, consent, content filter and rate limits.
+8. **CSRF token is verified on form routes.** `GET /csrf-token` issues a fresh token (`wp_create_nonce('gcore_form_submit')`, `Cache-Control: private, no-store, max-age=0`), and both `POST /contact/submit` and `POST /form/submit` verify it (`X-CSRF-Token` header or `_csrf_token` param, returning `403` `invalid_csrf` when missing or invalid). Both `contact-form.js` and `[gform]` fetch the token at send time so cached pages stay working.
 
 **Limitations relevant to consumers:**
 - Direct-XADD fallback bypasses gNode-Client batching/retries; a failed XADD is logged but lost (no retry queue).

@@ -289,6 +289,10 @@ function gtemplate_rest_submit_form($request) {
             return new WP_REST_Response(['success' => true, 'message' => 'Thank you.'], 200);
         }
     }
+    // Anti-forgery token (fetched at send time from GET /csrf-token so cached pages never go stale).
+    if (($csrf_err = gtemplate_verify_form_csrf($request)) !== null) {
+        return $csrf_err;
+    }
     // Timing (humans take > 3s).
     $loaded = (int) ($params['_form_load_time'] ?? 0);
     if ($loaded <= 0 || (time() - $loaded) < 3) {
@@ -312,7 +316,7 @@ function gtemplate_rest_submit_form($request) {
     $source_url = esc_url_raw((string) ($params['source_url'] ?? ($_SERVER['HTTP_REFERER'] ?? home_url())));
 
     // Visitor-supplied fields only (strip control fields).
-    $control = ['form_id', '_gform_id', '_form_load_time', '_js_challenge', '_gf_nonce', 'consent', '_consent', 'source_url', 'deliver', '_deliver', 'website_url', 'phone_number_2', 'company_fax'];
+    $control = ['form_id', '_gform_id', '_form_load_time', '_js_challenge', '_gf_nonce', '_csrf_token', 'consent', '_consent', 'source_url', 'deliver', '_deliver', 'website_url', 'phone_number_2', 'company_fax'];
     $fields  = [];
     foreach ($params as $k => $v) {
         if (in_array($k, $control, true)) { continue; }
@@ -476,6 +480,11 @@ function gtemplate_rest_submit_contact_form($request) {
         }
     }
 
+    // Anti-forgery token (fetched at send time from GET /csrf-token so cached pages never go stale).
+    if (($csrf_err = gtemplate_verify_form_csrf($request)) !== null) {
+        return $csrf_err;
+    }
+
     // Anti-spam: Check form timing (humans take > 3 seconds)
     $form_load_time = (int) $request->get_param('_form_load_time');
     $now = time();
@@ -612,9 +621,46 @@ function gtemplate_rest_submit_contact_form($request) {
 }
 
 /**
+ * Verify the anti-forgery token on public form submissions (`X-CSRF-Token` header
+ * or `_csrf_token` body parameter), issued by `GET /csrf-token` (`gcore_form_submit`).
+ *
+ * Returns null when valid, or a 403 WP_REST_Response when missing/invalid.
+ *
+ * @param WP_REST_Request $request
+ * @return WP_REST_Response|null
+ */
+function gtemplate_verify_form_csrf($request): ?WP_REST_Response {
+    $token = '';
+    if (method_exists($request, 'get_header')) {
+        $hdr = $request->get_header('x_csrf_token');
+        if (is_string($hdr) && trim($hdr) !== '') {
+            $token = trim($hdr);
+        }
+    }
+    if ($token === '') {
+        $param = $request->get_param('_csrf_token');
+        if (is_string($param)) {
+            $token = trim($param);
+        }
+    }
+    if ($token === '' || wp_verify_nonce($token, 'gcore_form_submit') === false) {
+        if (function_exists('gtemplate_track_error')) {
+            gtemplate_track_error('[gTemplate Forms] CSRF verification failed by: ' . gtemplate_get_client_identifier());
+        }
+        return new WP_REST_Response([
+            'success' => false,
+            'code'    => 'invalid_csrf',
+            'error'   => 'Security token expired or missing. Please refresh and try again.',
+        ], 403);
+    }
+    return null;
+}
+
+/**
  * REST endpoint: Get fresh CSRF token
  *
  * Required for cached pages where the embedded token may be stale.
+ * Never cached so clients always receive a live token at send time.
  *
  * @param WP_REST_Request $request
  * @return WP_REST_Response
@@ -622,9 +668,13 @@ function gtemplate_rest_submit_contact_form($request) {
 function gtemplate_rest_get_csrf_token($request) {
     $token = wp_create_nonce('gcore_form_submit');
 
-    return new WP_REST_Response([
+    $response = new WP_REST_Response([
         'success' => true,
         'token' => $token,
         'expires_in' => DAY_IN_SECONDS  // WordPress nonces are valid for ~24 hours
     ], 200);
+    if (method_exists($response, 'header')) {
+        $response->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+    return $response;
 }

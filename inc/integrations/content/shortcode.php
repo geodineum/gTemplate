@@ -892,6 +892,7 @@ function gtemplate_gform_assets(): string {
     }
     $printed = true;
     $rest = esc_url_raw(rest_url(gtemplate_get_rest_namespace() . '/form/submit'));
+    $csrf_ep = esc_url_raw(rest_url(gtemplate_get_rest_namespace() . '/csrf-token'));
     return <<<HTML
 <style id="gform-css">
 .gform{--gf-gold:#e8c468;--gf-soft:#8d7944;--gf-good:#6fd388;--gf-bad:#e07a7a;--gf-text:#d4d4dc;
@@ -914,7 +915,7 @@ function gtemplate_gform_assets(): string {
 <script>
 (function(){
   if(window.__gformInit)return; window.__gformInit=true;
-  var EP="$rest";
+  var EP="$rest", CSRF="$csrf_ep";
   document.addEventListener('submit',function(e){
     var f=e.target; if(!f.classList||!f.classList.contains('gform'))return;
     e.preventDefault();
@@ -924,7 +925,15 @@ function gtemplate_gform_assets(): string {
     var data={}; new FormData(f).forEach(function(v,k){data[k]=v;});
     var c=f.querySelector('input[name=consent]'); data.consent=(c&&c.checked)?'1':'';
     if(btn)btn.disabled=true; if(msg){msg.textContent='';msg.className='gf-msg';}
-    fetch(EP,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    fetch(CSRF,{method:'GET',credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}})
+      .then(function(r){return r.ok?r.json():{};})
+      .then(function(t){
+        var tok=(t&&t.token)?t.token:'';
+        if(tok)data._csrf_token=tok;
+        var hdrs={'Content-Type':'application/json'};
+        if(tok)hdrs['X-CSRF-Token']=tok;
+        return fetch(EP,{method:'POST',credentials:'same-origin',headers:hdrs,body:JSON.stringify(data)});
+      })
       .then(function(r){return r.json();})
       .then(function(j){
         if(msg){msg.textContent=j.success?(f.dataset.success||j.message||'Thank you.'):(j.error||j.message||'Error');msg.className='gf-msg '+(j.success?'ok':'err');}
